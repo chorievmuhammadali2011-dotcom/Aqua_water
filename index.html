@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#071514">
+  <title>AQUASAVE UZ — Умный контроль воды</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&family=JetBrains+Mono:wght@600;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="min-h-screen text-white">
+  <div class="ambient ambient-one"></div>
+  <div class="ambient ambient-two"></div>
+
+  <!-- ШАПКА: 3 СТРАНИЦЫ + 3 ЯЗЫКА -->
+  <header class="max-w-7xl mx-auto px-4 md:px-8 pt-5 sticky top-0 z-40">
+    <nav class="nav-glass flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-2xl">
+      <button type="button" data-page-jump="dashboard" class="flex items-center gap-3 text-left cursor-pointer">
+        <div class="brand-mark"><span>💧</span></div>
+        <div>
+          <div class="font-extrabold tracking-[.16em] text-sm">AQUASAVE <span class="text-teal-300">UZ</span></div>
+          <div class="text-[10px] text-slate-400 tracking-[.2em] uppercase" data-i18n="subtitle">Умная система воды</div>
+        </div>
+      </button>
+
+      <div class="page-tabs flex items-center gap-1 bg-[#081715] p-1 rounded-xl border border-[#1d3b36]">
+        <button type="button" class="tab-btn active" data-page="dashboard" data-i18n="nav_meter">Счётчик и расход</button>
+        <button type="button" class="tab-btn" data-page="problem" data-i18n="nav_problem">Проблема в УЗ</button>
+        <button type="button" class="tab-btn" data-page="solutions" data-i18n="nav_solutions">Решения</button>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <div class="lang-switch flex bg-[#081715] p-1 rounded-lg border border-[#1d3b36]">
+          <button type="button" class="lang-btn active" data-lang="ru">RU</button>
+          <button type="button" class="lang-btn" data-lang="uz">UZ</button>
+          <button type="button" class="lang-btn" data-lang="en">EN</button>
+        </div>
+        <button type="button" id="resetBtn" class="subtle-btn text-xs" data-i18n="reset_btn">Сброс</button>
+      </div>
+    </nav>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 md:px-8 pb-20">
+
+    <!-- ==================== СТРАНИЦА 1: СЧЁТЧИК И РАСХОД ==================== -->
+    <section id="page-dashboard" class="page-view">
+      <div class="hero-grid mt-9">
+        <div class="hero-copy">
+          <div class="eyebrow"><span class="eyebrow-line"></span> <span data-i18n="hero_kicker">ВОДА — ГЛАВНЫЙ РЕСУРС УЗБЕКИСТАНА</span></div>
+          <h1 data-i18n="hero_title">Каждый литр<br><span class="gradient-text">имеет значение.</span></h1>
+          <p class="text-slate-400 max-w-xl leading-7 mt-4" data-i18n="hero_desc">
+            Нажмите «Тёплая» (или другой поток), чтобы запустить автоцикл на 30 секунд: за это время вытечет ровно 5.5 литра, счётчик будет крутиться, а затем кран закроется сам.
+          </p>
+
+          <div class="mt-7">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div class="text-xs text-slate-400 flex items-center gap-2">
+                <span class="live-dot"></span>
+                <span data-i18n="sim_hint">Автоцикл 30 сек → 5.5 л (0.0055 м³):</span>
+              </div>
+              <button type="button" id="turboBtn" class="turbo-chip" data-i18n="turbo_off">⚡ Режим сцены: 30с</button>
+            </div>
+
+            <div class="flex flex-wrap gap-2.5">
+              <button type="button" class="flow-btn cold" data-type="cold">
+                <span>❄️</span> <b data-i18n="water_cold">Холодная</b>
+              </button>
+              <button type="button" class="flow-btn warm" data-type="warm">
+                <span>🌤️</span> <b data-i18n="water_warm">Тёплая</b>
+              </button>
+              <button type="button" class="flow-btn hot" data-type="hot">
+                <span>🔥</span> <b data-i18n="water_hot">Горячая</b>
+              </button>
+              <button type="button" id="stopFlowBtn" class="flow-btn stop hidden">
+                <span>⏹</span> <b data-i18n="water_stop">Стоп</b>
+              </button>
+            </div>
+
+            <!-- Панель автотаймера -->
+            <div id="autoTimerBar" class="auto-timer-box mt-4">
+              <div class="flex justify-between items-center text-xs">
+                <span id="autoStatusText" class="text-teal-200 font-semibold" data-i18n="auto_ready">Автокран готов к запуску (30 сек · 5.5 л)</span>
+                <span id="autoCountdown" class="font-mono text-teal-300 font-bold">0.0 / 5.5 л · 30с</span>
+              </div>
+              <div class="auto-progress mt-2"><i id="autoProgressFill" style="width: 0%"></i></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- АНИМИРОВАННЫЙ СЧЁТЧИК КУБОМЕТРОВ -->
+        <div class="meter-device-wrap">
+          <div id="meterDevice" class="meter-device">
+            <div class="meter-bezel">
+              <div class="meter-header">
+                <span>AQUASAVE SMART-M3</span>
+                <span id="flowBadge" class="flow-badge" data-i18n="status_closed">КРАН ЗАКРЫТ</span>
+              </div>
+
+              <div class="digital-readout">
+                <div class="digits" id="meterDigits">00142.350</div>
+                <div class="unit">m³</div>
+              </div>
+
+              <div class="turbine-chamber">
+                <div class="water-stream"></div>
+                <div class="bubbles">
+                  <i></i><i></i><i></i><i></i><i></i>
+                </div>
+                <div id="turbineWheel" class="turbine-wheel">
+                  <div class="blade"></div>
+                  <div class="blade"></div>
+                  <div class="blade"></div>
+                  <div class="blade"></div>
+                  <div class="hub"></div>
+                </div>
+                <div class="flow-rate-tag">
+                  <span id="currentFlowRate">0.0</span> <small data-i18n="lpm_unit">л/мин</small>
+                </div>
+              </div>
+
+              <div class="meter-footer">
+                <span data-i18n="manual_step">Ручной шаг:</span>
+                <div class="flex gap-2">
+                  <button type="button" id="minusWaterBtn" class="step-mini-btn">− 0.05 м³</button>
+                  <button type="button" id="plusWaterBtn" class="step-mini-btn">+ 0.05 м³</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- РАСХОД В КУБОМЕТРАХ И ЛИТРАХ: НЕДЕЛЯ / МЕСЯЦ / ГОД -->
+      <div class="mt-14">
+        <div class="section-heading">
+          <div>
+            <div class="eyebrow" data-i18n="period_kicker">ПРОГНОЗ И СТАТИСТИКА ПОТРЕБЛЕНИЯ</div>
+            <h2 data-i18n="period_title">Расход за неделю, месяц и год</h2>
+          </div>
+          <div class="date-chip"><span>◷</span><span id="todayLabel"></span></div>
+        </div>
+
+        <div class="stats-grid mt-6">
+          <article class="stat-card featured">
+            <div class="stat-top"><span data-i18n="stat_total">Всего на счётчике</span><span class="stat-symbol">◉</span></div>
+            <div class="stat-value"><strong id="totalM3">142.350</strong><small>м³</small></div>
+            <div class="stat-foot"><span class="mini-bar"><i></i></span><span id="totalLiters">142 350 л</span></div>
+          </article>
+
+          <article class="stat-card">
+            <div class="stat-top"><span data-i18n="stat_week">За неделю (7 дней)</span><span class="water-tag cold">7D</span></div>
+            <div class="stat-value"><strong id="weekM3">2.45</strong><small>м³</small></div>
+            <div class="stat-foot"><span class="muted-dot cold-dot"></span><span id="weekLiters">2 450 л</span></div>
+          </article>
+
+          <article class="stat-card">
+            <div class="stat-top"><span data-i18n="stat_month">За месяц (30 дней)</span><span class="water-tag warm">30D</span></div>
+            <div class="stat-value"><strong id="monthM3">10.50</strong><small>м³</small></div>
+            <div class="stat-foot"><span class="muted-dot warm-dot"></span><span id="monthLiters">10 500 л</span></div>
+          </article>
+
+          <article class="stat-card">
+            <div class="stat-top"><span data-i18n="stat_year">За год (365 дней)</span><span class="water-tag hot">1Y</span></div>
+            <div class="stat-value"><strong id="yearM3">127.8</strong><small>м³</small></div>
+            <div class="stat-foot"><span class="muted-dot hot-dot"></span><span id="yearLiters">127 750 л</span></div>
+          </article>
+        </div>
+
+        <!-- СУММА РАСХОДА ЗА ДЕНЬ, НЕДЕЛЮ, МЕСЯЦ И ГОД -->
+        <div class="money-panel mt-5">
+          <div class="money-head">
+            <div>
+              <span class="panel-kicker" data-i18n="cost_kicker">ФИНАНСОВЫЙ РАСЧЁТ</span>
+              <h3 data-i18n="cost_title">Сколько тратим по деньгам (UZS)</h3>
+            </div>
+            <div class="tariff-note" data-i18n="tariff_note">Тарифы: хол. 2 200 · тёпл. 5 500 · гор. 8 800 сум/м³</div>
+          </div>
+
+          <div class="cost-grid mt-4">
+            <div class="cost-card">
+              <span data-i18n="cost_day">За день</span>
+              <b id="costDay">1 820 сум</b>
+              <small id="volDay">0.35 м³</small>
+            </div>
+            <div class="cost-card">
+              <span data-i18n="cost_week">За неделю</span>
+              <b id="costWeek">12 740 сум</b>
+              <small id="volWeek">2.45 м³</small>
+            </div>
+            <div class="cost-card featured-cost">
+              <span data-i18n="cost_month">За месяц</span>
+              <b id="costMonth">54 600 сум</b>
+              <small id="volMonth">10.50 м³</small>
+            </div>
+            <div class="cost-card">
+              <span data-i18n="cost_year">За год</span>
+              <b id="costYear">664 300 сум</b>
+              <small id="volYear">127.8 м³</small>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- РАЗДЕЛЬНЫЙ УЧЁТ ХОЛОДНОЙ / ТЁПЛОЙ / ГОРЯЧЕЙ ВОДЫ + КОНТРОЛЬ УТЕЧКИ -->
+      <div class="main-grid mt-6">
+        <article class="panel">
+          <div class="panel-head">
+            <div>
+              <span class="panel-kicker" data-i18n="types_kicker">РАЗДЕЛЬНЫЙ УЧЁТ</span>
+              <h3 data-i18n="types_title">Холодная, тёплая и горячая вода</h3>
+            </div>
+            <span class="panel-icon">≋</span>
+          </div>
+          <p class="panel-desc" data-i18n="types_desc">Регулируйте объём каждого потока кнопками «+» и «−» или запустите автоцикл выше.</p>
+
+          <div class="three-waters-grid mt-5">
+            <div class="water-box cold">
+              <div class="flex justify-between items-center">
+                <span class="badge cold" data-i18n="water_cold">Холодная</span>
+                <span>❄️</span>
+              </div>
+              <div class="water-num"><b id="coldVal">82.1000</b> <small>м³</small></div>
+              <div class="water-adj">
+                <button type="button" onclick="adjustWater('cold', -0.1)">−</button>
+                <span>0.1 м³</span>
+                <button type="button" onclick="adjustWater('cold', 0.1)">+</button>
+              </div>
+            </div>
+
+            <div class="water-box warm">
+              <div class="flex justify-between items-center">
+                <span class="badge warm" data-i18n="water_warm">Тёплая</span>
+                <span>🌤️</span>
+              </div>
+              <div class="water-num"><b id="warmVal">36.0500</b> <small>м³</small></div>
+              <div class="water-adj">
+                <button type="button" onclick="adjustWater('warm', -0.1)">−</button>
+                <span>0.1 м³</span>
+                <button type="button" onclick="adjustWater('warm', 0.1)">+</button>
+              </div>
+            </div>
+
+            <div class="water-box hot">
+              <div class="flex justify-between items-center">
+                <span class="badge hot" data-i18n="water_hot">Горячая</span>
+                <span>🔥</span>
+              </div>
+              <div class="water-num"><b id="hotVal">24.2000</b> <small>м³</small></div>
+              <div class="water-adj">
+                <button type="button" onclick="adjustWater('hot', -0.1)">−</button>
+                <span>0.1 м³</span>
+                <button type="button" onclick="adjustWater('hot', 0.1)">+</button>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <article class="panel">
+          <div class="panel-head">
+            <div>
+              <span class="panel-kicker" data-i18n="leak_kicker">ДИАГНОСТИКА СИСТЕМЫ</span>
+              <h3 data-i18n="leak_title">Контроль утечки</h3>
+            </div>
+            <span class="panel-icon">⌁</span>
+          </div>
+          <div id="leakStatus" class="status-box neutral">
+            <div class="status-indicator">✓</div>
+            <div>
+              <b id="leakHead" data-i18n="leak_ok_title">Расход в пределах нормы</b>
+              <p id="leakSub" data-i18n="leak_ok_desc">Резких скачков потребления не обнаружено.</p>
+            </div>
+          </div>
+          <div class="leak-meter">
+            <div class="leak-meter-head">
+              <span data-i18n="risk_level">Уровень нагрузки на сеть</span>
+              <b id="riskLabel">26%</b>
+            </div>
+            <div class="risk-track"><i id="riskBar" style="width: 26%"></i></div>
+          </div>
+          <div class="chart-area mt-5" id="chart"></div>
+        </article>
+      </div>
+    </section>
+
+    <!-- ==================== СТРАНИЦА 2: ПРОБЛЕМА ВОДЫ В УЗБЕКИСТАНЕ ==================== -->
+    <section id="page-problem" class="page-view hidden">
+      <div class="mt-10">
+        <div class="eyebrow"><span class="eyebrow-line"></span> <span data-i18n="prob_kicker">ЭКОЛОГИЧЕСКИЙ ВЫЗОВ РЕГИОНА</span></div>
+        <h1 class="page-title mt-4" data-i18n="prob_title">Почему в Узбекистане<br><span class="gradient-text">остро не хватает воды?</span></h1>
+        <p class="text-slate-400 max-w-2xl leading-7 mt-4" data-i18n="prob_lead">
+          Узбекистан расположен в засушливом регионе и зависит от рек Амударья и Сырдарья. Из-за роста населения, устаревших каналов и потерь в быту дефицит воды усиливается.
+        </p>
+
+        <div class="stats-grid mt-9">
+          <article class="stat-card featured">
+            <div class="stat-top"><span data-i18n="p_stat1_t">Потери в сетях</span><span>⚠️</span></div>
+            <div class="stat-value"><strong>~35%</strong></div>
+            <div class="stat-foot"><span data-i18n="p_stat1_d">Теряется при транспортировке по старым каналам</span></div>
+          </article>
+          <article class="stat-card">
+            <div class="stat-top"><span data-i18n="p_stat2_t">Прогноз дефицита к 2030</span><span>📉</span></div>
+            <div class="stat-value"><strong>7 млрд</strong><small>м³</small></div>
+            <div class="stat-foot"><span data-i18n="p_stat2_d">Ожидаемая нехватка водных ресурсов</span></div>
+          </article>
+          <article class="stat-card">
+            <div class="stat-top"><span data-i18n="p_stat3_t">Аральское море</span><span>🏜️</span></div>
+            <div class="stat-value"><strong>&gt;85%</strong></div>
+            <div class="stat-foot"><span data-i18n="p_stat3_d">Площади водоёма потеряно за десятилетия</span></div>
+          </article>
+          <article class="stat-card">
+            <div class="stat-top"><span data-i18n="p_stat4_t">Бытовой перерасход</span><span>🚿</span></div>
+            <div class="stat-value"><strong>250+</strong><small data-i18n="lpd_unit">л/день</small></div>
+            <div class="stat-foot"><span data-i18n="p_stat4_d">Средний расход на жителя города</span></div>
+          </article>
+        </div>
+
+        <div class="steps-grid mt-8">
+          <div class="step-card">
+            <span>01</span>
+            <h3 data-i18n="p_card1_t">Таяние ледников</h3>
+            <p data-i18n="p_card1_d">Ледники Памира и Тянь-Шаня, питающие реки региона, сокращаются из-за потепления климата.</p>
+          </div>
+          <div class="step-card">
+            <span>02</span>
+            <h3 data-i18n="p_card2_t">Неэффективный полив</h3>
+            <p data-i18n="p_card2_d">Традиционный полив тратит в 2–3 раза больше воды, чем современные капельные системы.</p>
+          </div>
+          <div class="step-card">
+            <span>03</span>
+            <h3 data-i18n="p_card3_t">Отсутствие учёта дома</h3>
+            <p data-i18n="p_card3_d">Без наглядных счётчиков люди не замечают капающие краны и ежедневный перерасход.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== СТРАНИЦА 3: РЕШЕНИЯ И ТЕХНОЛОГИИ ==================== -->
+    <section id="page-solutions" class="page-view hidden">
+      <div class="mt-10">
+        <div class="eyebrow"><span class="eyebrow-line"></span> <span data-i18n="sol_kicker">ТЕХНОЛОГИИ И ДЕЙСТВИЯ</span></div>
+        <h1 class="page-title mt-4" data-i18n="sol_title">Как решить проблему:<br><span class="gradient-text">от умного дома до страны</span></h1>
+        <p class="text-slate-400 max-w-2xl leading-7 mt-4" data-i18n="sol_lead">
+          Умные счётчики, аэраторы и капельное орошение помогают сократить расход воды до 40% без потери комфорта.
+        </p>
+
+        <div class="steps-grid mt-9">
+          <div class="step-card">
+            <span>01</span>
+            <h3 data-i18n="s_card1_t">Умные IoT-счётчики</h3>
+            <p data-i18n="s_card1_d">Показывают расход за день, неделю, месяц и год, считают расходы и предупреждают об утечках.</p>
+          </div>
+          <div class="step-card">
+            <span>02</span>
+            <h3 data-i18n="s_card2_t">Аэраторы на краны</h3>
+            <p data-i18n="s_card2_d">Насыщают струю воздухом: напор остаётся сильным, а расход воды снижается почти вдвое.</p>
+          </div>
+          <div class="step-card">
+            <span>03</span>
+            <h3 data-i18n="s_card3_t">Капельное орошение</h3>
+            <p data-i18n="s_card3_d">Подача воды точно к корням растений экономит до 60% водных ресурсов в сельском хозяйстве.</p>
+          </div>
+        </div>
+
+        <div class="mission-banner mt-10">
+          <div class="max-w-xl">
+            <span class="eyebrow" data-i18n="calc_kicker">КАЛЬКУЛЯТОР ВКЛАДА</span>
+            <h2 data-i18n="calc_title">Что если экономить всего 20%?</h2>
+            <p data-i18n="calc_desc">Двигайте ползунок количества домов, чтобы увидеть годовую экономию воды.</p>
+            <div class="mt-6">
+              <div class="flex justify-between text-xs text-teal-200 mb-2">
+                <span data-i18n="calc_houses">Количество семей / домов:</span>
+                <b id="houseCountLabel">1 000</b>
+              </div>
+              <input id="houseSlider" type="range" min="100" max="50000" step="100" value="1000" class="w-full accent-teal-400 cursor-pointer">
+            </div>
+          </div>
+          <div class="mission-stat">
+            <span id="savedCommunityM3">25 550 м³</span>
+            <small data-i18n="calc_saved_label">сэкономленной чистой воды в год</small>
+            <div class="mission-drop">💧</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <div class="flex items-center gap-2"><div class="brand-mark small"><span>💧</span></div><b>AQUASAVE UZ</b></div>
+      <p data-i18n="footer_text">Интерактивный проект по сохранению водных ресурсов Узбекистана</p>
+      <span>© 2026 AQUASAVE UZ</span>
+    </footer>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>
